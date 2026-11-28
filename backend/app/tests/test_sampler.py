@@ -94,6 +94,7 @@ def test_underfilled_scenario():
 # ---------------------------------------------------------------------------
 
 def test_all_in_last_6m_2000_games():
+
     """
     2000 games in last_6m, none elsewhere.
     Pass 1: takes 500 (quota).
@@ -101,6 +102,7 @@ def test_all_in_last_6m_2000_games():
     Pass 3: fills from last_6m leftovers up to 1200-500=700 more.
     Total: 1200.
     """
+
     buckets = _make_buckets(last_6m=2000, six_18m=0, eighteen_36m=0)
     result = sample_games(buckets, seed=7)
     assert len(result["games"]) == config.MAX_TOTAL_SAMPLED, (

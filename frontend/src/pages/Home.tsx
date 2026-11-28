@@ -29,6 +29,9 @@ export const Home: React.FC = () => {
   const [newBotUsername, setNewBotUsername] = useState('');
   const [modalLoading, setModalLoading] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [deleteBotTarget, setDeleteBotTarget] = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const fetchBots = async (showLoader = false) => {
     try {
@@ -84,6 +87,27 @@ export const Home: React.FC = () => {
       setModalError(String(detail));
     } finally {
       setModalLoading(false);
+    }
+  };
+
+  const handleDeleteBot = async () => {
+    if (!deleteBotTarget) return;
+    setDeleteLoading(true);
+    setDeleteError(null);
+
+    try {
+      await apiClient.delete(`/api/bots/${encodeURIComponent(deleteBotTarget)}`);
+      setDeleteBotTarget(null);
+      await fetchBots();
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to delete bot';
+      setDeleteError(String(detail));
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -193,17 +217,31 @@ export const Home: React.FC = () => {
                       </div>
                     </div>
 
-                    <span
-                      className={`font-mono text-[11px] px-2.5 py-1 rounded-full border ${
-                        bot.status === 'ready'
-                          ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800/60'
-                          : bot.status === 'failed' || bot.status === 'error'
-                          ? 'bg-rose-950/40 text-rose-400 border-rose-800/60'
-                          : 'bg-amber-950/40 text-amber-400 border-amber-800/60 animate-pulse'
-                      }`}
-                    >
-                      {bot.status}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`font-mono text-[11px] px-2.5 py-1 rounded-full border ${
+                          bot.status === 'ready'
+                            ? 'bg-emerald-950/40 text-emerald-400 border-emerald-800/60'
+                            : bot.status === 'failed' || bot.status === 'error'
+                            ? 'bg-rose-950/40 text-rose-400 border-rose-800/60'
+                            : 'bg-amber-950/40 text-amber-400 border-amber-800/60 animate-pulse'
+                        }`}
+                      >
+                        {bot.status}
+                      </span>
+                      <button
+                        onClick={() => {
+                          setDeleteBotTarget(bot.username);
+                          setDeleteError(null);
+                        }}
+                        title="Delete Bot"
+                        className="text-[#666] hover:text-rose-400 p-1 rounded hover:bg-rose-950/20 transition-colors"
+                      >
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Pipeline Progress Display */}
@@ -340,6 +378,63 @@ export const Home: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteBotTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => !deleteLoading && setDeleteBotTarget(null)}
+        >
+          <div
+            className="mc bg-[#080808] border border-rose-900/40 rounded-xl w-full max-w-[420px] p-6 shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="font-head font-bold text-xl text-rose-400 tracking-tight flex items-center gap-2">
+                <span>⚠️</span> Delete Bot
+              </h2>
+              <button
+                onClick={() => !deleteLoading && setDeleteBotTarget(null)}
+                className="text-[#8b8b8b] hover:text-white text-xl font-mono"
+              >
+                ×
+              </button>
+            </div>
+
+            <p className="text-sm text-[#ccc] font-mono leading-relaxed mb-4">
+              Are you sure you want to delete <b className="text-white font-bold">{deleteBotTarget}</b>?
+            </p>
+            <p className="text-xs text-[#8b8b8b] font-mono leading-relaxed mb-6">
+              This will permanently delete this bot, its trained model checkpoints, and opening repertoire data.
+            </p>
+
+            {deleteError && (
+              <div className="font-mono text-xs text-red-400 bg-red-950/20 border border-red-900/40 p-2.5 rounded mb-4">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                disabled={deleteLoading}
+                onClick={() => setDeleteBotTarget(null)}
+                className="btn ghost full"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteLoading}
+                onClick={handleDeleteBot}
+                className="btn full bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-all"
+              >
+                {deleteLoading ? 'Deleting…' : 'Confirm Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}

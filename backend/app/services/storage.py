@@ -90,3 +90,22 @@ def load_games(username: str) -> list:
                 # Skip invalid lines
                 continue
     return games
+
+
+def delete_player_dir(username: str) -> bool:
+    """
+    Safely delete the player's on-disk data directory if it exists.
+    Returns True if directory existed and was deleted, False otherwise.
+    """
+    import shutil
+    try:
+        username = validate_username(username)
+    except ValueError:
+        return False
+
+    dir_path = Path(config.DATA_ROOT) / "players" / username
+    if dir_path.exists() and dir_path.is_dir():
+        shutil.rmtree(dir_path, ignore_errors=True)
+        return True
+    return False
+

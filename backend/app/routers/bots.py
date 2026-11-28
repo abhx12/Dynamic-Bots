@@ -10,6 +10,7 @@ from app import config
 from app.auth import get_current_user
 from app.db.jobs import create_job
 from app.db.migrate import get_db
+from app.services.storage import delete_player_dir
 
 router = APIRouter(prefix="/api/bots", tags=["bots"])
 
@@ -209,3 +210,49 @@ def archive_bot(username: str, user: dict[str, Any] = Depends(get_current_user))
         return {"username": clean_username, "archived": True}
     finally:
         conn.close()
+
+
+@router.delete("/{username}", response_model=dict[str, Any])
+def delete_bot(username: str, user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    """
+    Permanently delete a bot and its associated model artifacts.
+    Removes the user's bot association and cleans up the player model, jobs, and files on disk.
+    """
+    clean_username = username.strip()
+    conn = get_db()
+    try:
+        with conn:
+            # Check user ownership
+            row = conn.execute(
+                "SELECT * FROM user_bots WHERE user_id = ? AND username = ?;",
+                (user["id"], clean_username),
+            ).fetchone()
+            if not row:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Bot '{clean_username}' not found in your bots list",
+                )
+
+            # Delete association
+            conn.execute(
+                "DELETE FROM user_bots WHERE user_id = ? AND username = ?;",
+                (user["id"], clean_username),
+            )
+
+            # Check if any other user has this bot
+            other_users = conn.execute(
+                "SELECT COUNT(*) as cnt FROM user_bots WHERE username = ?;",
+                (clean_username,),
+            ).fetchone()
+            is_orphaned = (other_users["cnt"] == 0) if other_users else True
+
+            # If no other user references this bot, delete from players, cancel jobs, and delete disk artifacts
+            if is_orphaned:
+                conn.execute("DELETE FROM jobs WHERE username = ?;", (clean_username,))
+                conn.execute("DELETE FROM players WHERE username = ?;", (clean_username,))
+                delete_player_dir(clean_username)
+
+        return {"username": clean_username, "deleted": True, "message": f"Bot '{clean_username}' deleted successfully"}
+    finally:
+        conn.close()
+

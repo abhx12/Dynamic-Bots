@@ -101,6 +101,33 @@ def test_archive_frees_slot(auth_client: TestClient, monkeypatch: pytest.MonkeyP
     assert new_bot_resp.json()["username"] == "slot_bot_10"
 
 
+def test_delete_bot(auth_client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    """Test deleting an existing bot removes it from roster and frees slots."""
+    monkeypatch.setattr(bots, "check_lichess_user_exists", lambda u: True)
+
+    # Add bot
+    resp = auth_client.post("/api/bots", json={"username": "delete_me_bot"})
+    assert resp.status_code == 201
+
+    # Verify present
+    list_resp = auth_client.get("/api/bots")
+    assert any(b["username"] == "delete_me_bot" for b in list_resp.json())
+
+    # Delete bot
+    del_resp = auth_client.delete("/api/bots/delete_me_bot")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted"] is True
+
+    # Verify gone from roster
+    list_after = auth_client.get("/api/bots")
+    assert not any(b["username"] == "delete_me_bot" for b in list_after.json())
+
+    # Deleting again returns 404
+    del_again = auth_client.delete("/api/bots/delete_me_bot")
+    assert del_again.status_code == 404
+
+
+
 def test_create_and_play_game(auth_client: TestClient, monkeypatch: pytest.MonkeyPatch):
     """Test creating a game session and playing moves against V3Provider."""
     monkeypatch.setattr(bots, "check_lichess_user_exists", lambda u: True)
